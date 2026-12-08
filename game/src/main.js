@@ -185,7 +185,7 @@ function update(dt) {
   input.aimX = aimSX;
   input.aimY = aimSY;
   if (world.phase === 'goal' && prevPhase !== 'goal') {
-    const goalX = world.lastScorer && world.lastScorer.team === 'home' ? 880 : 80;
+    const goalX = world.lastScorer && world.lastScorer.team === 'home' ? 920 : 40;
     const goalScreen = projectPoint(goalX, 300);
     spawnGoalConfetti(goalScreen.x, goalScreen.y);
     view.shake = 12;

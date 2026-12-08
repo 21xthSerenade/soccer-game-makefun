@@ -1,6 +1,9 @@
 // Stadion Nusantara soccer: all tuning in one place.
 // Pitch is a 960x600 canvas. Home (Garuda, red) attacks the right goal,
 // away (Komodo, blue) attacks the left goal. Match length is 2 minutes.
+// The pitch is long and broadcast-wide: 912 by 392 world units, about
+// 2.3 to 1, so it reads as a proper football pitch on the Tele Broadcast
+// camera instead of a short wedge. Centre stays at (480, 300).
 
 export const VIEW = {
   width: 960,
@@ -8,10 +11,10 @@ export const VIEW = {
 };
 
 export const PITCH = {
-  left: 64,
-  top: 76,
-  right: 896,
-  bottom: 524,
+  left: 24,
+  top: 104,
+  right: 936,
+  bottom: 496,
   goalDepth: 26,
   goalMouthTop: 236,
   goalMouthBottom: 364,

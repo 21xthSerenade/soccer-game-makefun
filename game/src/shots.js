@@ -38,15 +38,15 @@ export function stageScene(world, name) {
     world.crowdExcite = 1;
     world.goalFlash = 1;
     setPositions(world, [
-      [0, 130, 300], [1, 830, 300], [2, 300, 190], [3, 700, 180], [4, 320, 420], [5, 690, 430],
-      [6, 480, 260], [7, 560, 300], [8, 620, 330], [9, 480, 380],
+      [0, 100, 300], [1, 860, 300], [2, 300, 190], [3, 720, 180], [4, 320, 420], [5, 700, 430],
+      [6, 480, 260], [7, 580, 300], [8, 640, 330], [9, 480, 380],
     ]);
-    world.ball.x = 905;
+    world.ball.x = 945;
     world.ball.y = 300;
     world.ball.z = 0;
     world.ball.vx = 0;
     world.ball.vy = 0;
-    world.ball.trail = [{ x: 700, y: 300 }, { x: 770, y: 300 }, { x: 840, y: 300 }, { x: 890, y: 300 }];
+    world.ball.trail = [{ x: 720, y: 300 }, { x: 800, y: 300 }, { x: 870, y: 300 }, { x: 920, y: 300 }];
     return;
   }
   if (name === 'end') {
@@ -62,8 +62,8 @@ export function stageScene(world, name) {
     world.stats.tackles = { home: 7, away: 8 };
     world.stats.possession = { home: 68, away: 52 };
     setPositions(world, [
-      [0, 130, 300], [1, 830, 300], [2, 300, 190], [3, 700, 180], [4, 320, 420], [5, 690, 430],
-      [6, 480, 260], [7, 560, 300], [8, 620, 330], [9, 480, 380],
+      [0, 100, 300], [1, 860, 300], [2, 300, 190], [3, 720, 180], [4, 320, 420], [5, 700, 430],
+      [6, 480, 260], [7, 580, 300], [8, 640, 330], [9, 480, 380],
     ]);
     world.ball.x = cx;
     world.ball.y = cy;
@@ -76,16 +76,16 @@ export function stageScene(world, name) {
   world.clock = 72;
   world.half = 2;
   setPositions(world, [
-    [0, 130, 300], [1, 830, 300], [2, 330, 170], [3, 700, 200], [4, 340, 430], [5, 690, 410],
-    [6, 500, 300], [7, 560, 280], [8, 640, 350], [9, 600, 380],
+    [0, 100, 300], [1, 860, 300], [2, 330, 170], [3, 720, 200], [4, 340, 430], [5, 700, 410],
+    [6, 500, 300], [7, 580, 280], [8, 660, 350], [9, 620, 380],
   ]);
   world.ball.owner = null;
-  world.ball.x = 560;
+  world.ball.x = 580;
   world.ball.y = 290;
   world.ball.z = 0;
   world.ball.vx = 300;
   world.ball.vy = -40;
-  world.ball.trail = [{ x: 470, y: 300 }, { x: 500, y: 297 }, { x: 530, y: 293 }, { x: 560, y: 290 }];
+  world.ball.trail = [{ x: 490, y: 300 }, { x: 520, y: 297 }, { x: 550, y: 293 }, { x: 580, y: 290 }];
   world.controlledIndex = 6;
   world.phase = 'play';
 }

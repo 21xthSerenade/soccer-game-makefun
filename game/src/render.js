@@ -21,12 +21,15 @@ let confettiSeed = 0;
 // farY is the screen height of the far touchline, nearY the near one;
 // the scale grows from the far side to the near side, so far players
 // and the far goal read smaller, exactly like a TV broadcast.
+// The taper is gentle on purpose: the far touchline is only a little
+// shorter than the near one, and the pitch spans most of the frame
+// height, so the long pitch reads long instead of squashed into a wedge.
 const CAM = {
-  farY: 150,
-  nearY: VIEW.height,
-  farScale: 0.70,
-  nearScale: 1.12,
-  depthPow: 0.92,
+  farY: 108,
+  nearY: VIEW.height - 26,
+  farScale: 0.86,
+  nearScale: 1.03,
+  depthPow: 1.0,
 };
 
 export function projectPoint(wx, wy) {
@@ -108,7 +111,7 @@ function crowdDot(index, t, excite) {
   const frac = hash - Math.floor(hash);
   const x = 12 + frac * (VIEW.width - 24);
   const row = index % 4;
-  const y = 16 + row * 30 + (index % 3) * 4;
+  const y = 10 + row * 24 + (index % 3) * 4;
   const jump = excite > 0.05 ? Math.abs(Math.sin(t * 9 + index * 1.7)) * 10 * excite : Math.abs(Math.sin(t * 1.3 + index)) * 1.5;
   return { x, y: y - jump, color: CROWD_COLORS[index % CROWD_COLORS.length] };
 }
@@ -123,7 +126,7 @@ function drawStands(ctx, t, excite) {
   ctx.fillRect(0, 0, VIEW.width, CAM.farY);
   for (let r = 0; r < 4; r++) {
     ctx.fillStyle = r % 2 === 0 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.18)';
-    ctx.fillRect(0, 8 + r * 32, VIEW.width, 32);
+    ctx.fillRect(0, r * (CAM.farY / 4), VIEW.width, CAM.farY / 4);
   }
   for (let i = 0; i < 320; i++) {
     const d = crowdDot(i, t, excite);
@@ -151,6 +154,7 @@ function drawPitch(ctx) {
   const w = right - left;
   const h = bottom - top;
   const cy = (top + bottom) / 2;
+  const circleR = h * 0.135;
   // Mow stripes, as projected quads.
   for (let i = 0; i < 8; i++) {
     const x0 = left + (i * w) / 8;
@@ -178,34 +182,48 @@ function drawPitch(ctx) {
   ctx.stroke();
   // Halfway line and centre circle.
   seg(ctx, projectPoint((left + right) / 2, top), projectPoint((left + right) / 2, bottom));
-  polyline(ctx, circlePoints((left + right) / 2, cy, 62, 28));
+  polyline(ctx, circlePoints((left + right) / 2, cy, circleR, 28));
   ctx.stroke();
   const spot = projectPoint((left + right) / 2, cy);
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
   ctx.arc(spot.x, spot.y, 3.5, 0, Math.PI * 2);
   ctx.fill();
-  // Penalty boxes and six-yard boxes, both ends.
+  // Penalty boxes and six-yard boxes, both ends. Sizes are fractions
+  // of the pitch, so the markings stay in real football proportion
+  // whatever the pitch size: box 16.5m deep and 40.3m wide, six-yard
+  // 5.5m deep and 18.3m wide, penalty spot 11m out, centre circle
+  // 9.15m radius, corner arc 1m.
+  const boxDepth = w * 0.157;
+  const boxSpan = h * 0.59;
+  const sixDepth = w * 0.052;
+  const sixSpan = h * 0.27;
+  const spotDist = w * 0.105;
+  const cornerR = 12;
+  const boxTop = top + (h - boxSpan) / 2;
+  const boxBottom = bottom - (h - boxSpan) / 2;
+  const sixTop = top + (h - sixSpan) / 2;
+  const sixBottom = bottom - (h - sixSpan) / 2;
   for (const side of [0, 1]) {
     const x0 = side === 0 ? left : right;
     const dir = side === 0 ? 1 : -1;
     quad(
       ctx,
-      projectPoint(x0, top + 92),
-      projectPoint(x0 + dir * 120, top + 92),
-      projectPoint(x0 + dir * 120, bottom - 92),
-      projectPoint(x0, bottom - 92),
+      projectPoint(x0, boxTop),
+      projectPoint(x0 + dir * boxDepth, boxTop),
+      projectPoint(x0 + dir * boxDepth, boxBottom),
+      projectPoint(x0, boxBottom),
     );
     ctx.stroke();
     quad(
       ctx,
-      projectPoint(x0, top + 168),
-      projectPoint(x0 + dir * 48, top + 168),
-      projectPoint(x0 + dir * 48, bottom - 168),
-      projectPoint(x0, bottom - 168),
+      projectPoint(x0, sixTop),
+      projectPoint(x0 + dir * sixDepth, sixTop),
+      projectPoint(x0 + dir * sixDepth, sixBottom),
+      projectPoint(x0, sixBottom),
     );
     ctx.stroke();
-    const ps = projectPoint(x0 + dir * 84, cy);
+    const ps = projectPoint(x0 + dir * spotDist, cy);
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     ctx.arc(ps.x, ps.y, 3.5, 0, Math.PI * 2);
@@ -215,8 +233,8 @@ function drawPitch(ctx) {
       const pts = [];
       for (let i = 0; i <= 8; i++) {
         const a = (i / 8) * (Math.PI / 2);
-        const px = x0 + dir * Math.cos(a) * 14;
-        const py = cornerY + (cornerY === top ? 1 : -1) * Math.sin(a) * 14;
+        const px = x0 + dir * Math.cos(a) * cornerR;
+        const py = cornerY + (cornerY === top ? 1 : -1) * Math.sin(a) * cornerR;
         pts.push(projectPoint(px, py));
       }
       polyline(ctx, pts);
@@ -581,13 +599,13 @@ function drawTitle(ctx, world, now) {
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#ffd23e';
   ctx.font = 'bold 20px sans-serif';
-  ctx.fillText('MAKE.FUN  •  STADION NUSANTARA', VIEW.width / 2, 108);
+  ctx.fillText('MAKE.FUN  •  STADION NUSANTARA', VIEW.width / 2, 122);
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 64px sans-serif';
-  ctx.fillText('GARUDA SOCCER', VIEW.width / 2, 168);
+  ctx.fillText('GARUDA SOCCER', VIEW.width / 2, 182);
   ctx.font = '22px sans-serif';
   ctx.fillStyle = '#dfe8ff';
-  ctx.fillText(`${world.homeTeam.name}  vs  ${world.awayTeam.name}`, VIEW.width / 2, 214);
+  ctx.fillText(`${world.homeTeam.name}  vs  ${world.awayTeam.name}`, VIEW.width / 2, 228);
   ctx.font = '15px sans-serif';
   ctx.fillStyle = '#ffffff';
   const lines = [
@@ -595,13 +613,13 @@ function drawTitle(ctx, world, now) {
     'Shoot: click toward the cursor   •   Pass: Space',
     'Pause: P   •   Restart: R   •   Mute: M   •   First to lead when the clock ends wins',
   ];
-  lines.forEach((line, i) => ctx.fillText(line, VIEW.width / 2, 268 + i * 26));
+  lines.forEach((line, i) => ctx.fillText(line, VIEW.width / 2, 282 + i * 26));
   ctx.fillStyle = '#ffd23e';
   ctx.font = 'bold 20px sans-serif';
-  ctx.fillText('Click or press Enter to kick off', VIEW.width / 2, 380);
+  ctx.fillText('Click or press Enter to kick off', VIEW.width / 2, 392);
   ctx.font = '13px sans-serif';
   ctx.fillStyle = '#9fb2d8';
-  ctx.fillText('2 halves of 60 seconds  •  Goals, replays, commentary and a roaring crowd', VIEW.width / 2, 430);
+  ctx.fillText('2 halves of 60 seconds  •  Goals, replays, commentary and a roaring crowd', VIEW.width / 2, 440);
 }
 
 function drawTeamSelect(ctx, view, now) {
@@ -697,10 +715,10 @@ function drawFullTime(ctx, world) {
   const winner = world.score.home > world.score.away ? world.homeTeam : world.score.away > world.score.home ? world.awayTeam : null;
   ctx.fillStyle = '#ffd23e';
   ctx.font = 'bold 18px sans-serif';
-  ctx.fillText('STADION NUSANTARA', VIEW.width / 2, 108);
+  ctx.fillText('STADION NUSANTARA', VIEW.width / 2, 130);
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 56px sans-serif';
-  ctx.fillText('FULL TIME', VIEW.width / 2, 164);
+  ctx.fillText('FULL TIME', VIEW.width / 2, 186);
   drawScoreLine(ctx, world, 226);
   ctx.font = 'bold 20px sans-serif';
   ctx.fillStyle = winner ? '#ffd23e' : '#ffffff';
