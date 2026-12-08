@@ -169,7 +169,8 @@ function crowdFlag(index, t, excite) {
 // Dusk stadium: the whole frame is painted first, so no white shows
 // anywhere. The stands fill the top band under a dusk sky with
 // floodlights, with an LED board strip along the far touchline.
-function drawStands(ctx, t, excite, wave) {
+// `flashes` is 0..1: camera flashes in the crowd after a goal.
+function drawStands(ctx, t, excite, wave, flashes) {
   ctx.fillStyle = '#0a1424';
   ctx.fillRect(0, 0, VIEW.width, VIEW.height);
   // Dusk sky: deep indigo at the top warming to a floodlit orange glow
@@ -200,7 +201,7 @@ function drawStands(ctx, t, excite, wave) {
     ctx.fillStyle = glow;
     ctx.fillRect(fx - 90, 0, 180, 110);
     const cone = ctx.createLinearGradient(0, 20, 0, CAM.farY);
-    cone.addColorStop(0, 'rgba(255,240,190,0.13)');
+    cone.addColorStop(0, 'rgba(255,240,190,0.18)');
     cone.addColorStop(1, 'rgba(255,240,190,0)');
     ctx.fillStyle = cone;
     ctx.beginPath();
@@ -251,6 +252,21 @@ function drawStands(ctx, t, excite, wave) {
     ctx.fillRect(0, 0, 2, 5);
     ctx.restore();
   }
+  // Camera flashes in the crowd when a goal goes in: brief white
+  // sparks blinking on and off, like a hundred phones at once.
+  if (flashes > 0.05) {
+    for (let i = 0; i < 26; i++) {
+      const h1 = Math.sin(i * 91.7 + 57.3) * 12543.1234;
+      const fx = h1 - Math.floor(h1);
+      const h2 = Math.sin(i * 47.1 + 91.9) * 28001.8384;
+      const fy = h2 - Math.floor(h2);
+      if (Math.sin(i * 13.7 + Math.floor(t * 4) * 2.3) <= 0.55) continue;
+      ctx.fillStyle = `rgba(255,255,255,${0.75 * flashes})`;
+      ctx.beginPath();
+      ctx.arc(16 + fx * (VIEW.width - 32), 10 + fy * (CAM.farY - 26), 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
   // LED board strip along the far touchline, with scrolling text.
   const farLeft = projectPoint(PITCH.left, PITCH.top);
   const farRight = projectPoint(PITCH.right, PITCH.top);
@@ -275,6 +291,18 @@ function drawStands(ctx, t, excite, wave) {
     ctx.fillText(ledText, x, stripY + 8);
   }
   ctx.restore();
+  // Fade the strip at both ends so words scrolling out of frame look
+  // deliberate instead of chopped mid-word.
+  const fadeL = ctx.createLinearGradient(farLeft.x, 0, farLeft.x + 26, 0);
+  fadeL.addColorStop(0, '#0a1424');
+  fadeL.addColorStop(1, 'rgba(10,20,36,0)');
+  ctx.fillStyle = fadeL;
+  ctx.fillRect(farLeft.x, stripY, 26, 14);
+  const fadeR = ctx.createLinearGradient(farRight.x - 26, 0, farRight.x, 0);
+  fadeR.addColorStop(0, 'rgba(10,20,36,0)');
+  fadeR.addColorStop(1, '#0a1424');
+  ctx.fillStyle = fadeR;
+  ctx.fillRect(farRight.x - 26, stripY, 26, 14);
 }
 
 function drawStar(ctx, x, y, r) {
@@ -328,7 +356,7 @@ function drawGarudaEmblem(ctx, x, y, s) {
   ctx.fill();
 }
 
-function drawPitch(ctx) {
+function drawPitch(ctx, ripple) {
   const { left, top, right, bottom } = PITCH;
   const w = right - left;
   const h = bottom - top;
@@ -446,12 +474,14 @@ function drawPitch(ctx) {
       ctx.stroke();
     }
   }
-  // Goals, both ends.
-  drawGoal(ctx, 0);
-  drawGoal(ctx, 1);
+  // Goals, both ends. A scored-in net still bulges from the ball.
+  const ripple0 = ripple && ripple.side === 0 ? ripple.t : 0;
+  const ripple1 = ripple && ripple.side === 1 ? ripple.t : 0;
+  drawGoal(ctx, 0, ripple0);
+  drawGoal(ctx, 1, ripple1);
 }
 
-function drawGoal(ctx, side) {
+function drawGoal(ctx, side, rippleAmount) {
   const gx = side === 0 ? PITCH.left : PITCH.right;
   const dir = side === 0 ? -1 : 1;
   const postH = 26;
@@ -459,28 +489,47 @@ function drawGoal(ctx, side) {
   const bottom = projectPoint(gx, PITCH.goalMouthBottom);
   const backTop = projectPoint(gx + dir * PITCH.goalDepth, PITCH.goalMouthTop);
   const backBottom = projectPoint(gx + dir * PITCH.goalDepth, PITCH.goalMouthBottom);
+  // Net ripple: the back of the net bows outward where the ball hit
+  // it, then settles back as the ripple decays. With no ripple the
+  // back edge is straight, so the idle look is unchanged.
+  const bulge = (rippleAmount || 0) * 14;
+  const backTopRip = { x: backTop.x + dir * bulge, y: backTop.y };
+  const backBottomRip = { x: backBottom.x + dir * bulge, y: backBottom.y };
+  const backMidRip = {
+    x: (backTopRip.x + backBottomRip.x) / 2 + dir * bulge * 0.6,
+    y: (backTopRip.y + backBottomRip.y) / 2,
+  };
   const topPostTop = { x: top.x, y: top.y - postH * top.s };
   const bottomPostTop = { x: bottom.x, y: bottom.y - postH * bottom.s };
-  const backTopTop = { x: backTop.x, y: backTop.y - postH * backTop.s };
-  const backBottomTop = { x: backBottom.x, y: backBottom.y - postH * backBottom.s };
-  // Net side face with a mesh pattern, visible enough to read as a net.
+  const backTopTop = { x: backTopRip.x, y: backTopRip.y - postH * backTop.s };
+  const backBottomTop = { x: backBottomRip.x, y: backBottomRip.y - postH * backBottom.s };
+  // Net side face with a mesh pattern, visible enough to read as a
+  // net. The back edge bows outward while the net ripples.
   ctx.fillStyle = 'rgba(255,255,255,0.20)';
-  quad(ctx, top, backTop, backBottom, bottom);
+  ctx.beginPath();
+  ctx.moveTo(top.x, top.y);
+  ctx.lineTo(backTopRip.x, backTopRip.y);
+  ctx.quadraticCurveTo(backMidRip.x, backMidRip.y, backBottomRip.x, backBottomRip.y);
+  ctx.lineTo(bottom.x, bottom.y);
+  ctx.closePath();
   ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,0.45)';
   ctx.lineWidth = 1;
   for (const f of [1 / 3, 2 / 3]) {
-    seg(ctx, lerpPoint(top, backTop, f), lerpPoint(bottom, backBottom, f));
+    seg(ctx, lerpPoint(top, backTopRip, f), lerpPoint(bottom, backBottomRip, f));
   }
   for (const f of [0.25, 0.5, 0.75]) {
-    seg(ctx, lerpPoint(top, bottom, f), lerpPoint(backTop, backBottom, f));
+    seg(ctx, lerpPoint(top, bottom, f), lerpPoint(backTopRip, backBottomRip, f));
   }
   // Net top edges and back edge.
   ctx.strokeStyle = 'rgba(255,255,255,0.45)';
   seg(ctx, topPostTop, backTopTop);
   seg(ctx, bottomPostTop, backBottomTop);
   seg(ctx, backTopTop, backBottomTop);
-  seg(ctx, backTop, backBottom);
+  ctx.beginPath();
+  ctx.moveTo(backTopRip.x, backTopRip.y);
+  ctx.quadraticCurveTo(backMidRip.x, backMidRip.y, backBottomRip.x, backBottomRip.y);
+  ctx.stroke();
   // White posts and crossbar, drawn last so they stand out.
   ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = 5;
@@ -546,6 +595,29 @@ function drawBall(ctx, ball, now) {
     ctx.beginPath();
     ctx.arc(px, py, 1.5 * s, 0, Math.PI * 2);
     ctx.fill();
+  }
+}
+
+// Kit patterns: each club's shirt reads differently at a glance, so
+// the two teams never blur into each other on a small screen. Drawn
+// clipped to the torso rectangle (or the team-select swatch circle).
+function drawKitPattern(ctx, x, y, w, h, team) {
+  if (!team.pattern || team.pattern === 'solid') return;
+  ctx.fillStyle = team.patternColor;
+  if (team.pattern === 'stripes') {
+    ctx.fillRect(x + w * 0.28, y, w * 0.14, h);
+    ctx.fillRect(x + w * 0.58, y, w * 0.14, h);
+  } else if (team.pattern === 'hoops') {
+    ctx.fillRect(x, y + h * 0.22, w, h * 0.16);
+    ctx.fillRect(x, y + h * 0.6, w, h * 0.16);
+  } else if (team.pattern === 'sash') {
+    ctx.save();
+    ctx.translate(x + w / 2, y + h / 2);
+    ctx.rotate(-0.6);
+    ctx.fillRect(-w, -h * 0.1, w * 2, h * 0.2);
+    ctx.restore();
+  } else if (team.pattern === 'band') {
+    ctx.fillRect(x, y + h * 0.28, w, h * 0.18);
   }
 }
 
@@ -640,6 +712,11 @@ function drawPlayer(ctx, p, team, controlled, now, celebrate) {
   ctx.arc(g.x - 6.5 * s, shoulderY + 2 * s, 3 * s, 0, Math.PI * 2);
   ctx.arc(g.x + 6.5 * s, shoulderY + 2 * s, 3 * s, 0, Math.PI * 2);
   ctx.fill();
+  // Captain's armband: a gold band on the left sleeve.
+  if (p.role !== 'goalkeeper' && p.number === team.captain) {
+    ctx.fillStyle = '#ffd23e';
+    ctx.fillRect(g.x - 9.5 * s, shoulderY, 3 * s, 6 * s);
+  }
   // Torso in the kit colour, shaded darker on one side, with the
   // shirt number in bold white with a dark outline.
   ctx.fillStyle = shirt;
@@ -654,6 +731,8 @@ function drawPlayer(ctx, p, team, controlled, now, celebrate) {
   ctx.fillRect(g.x + 1.5 * s, shoulderY, 6 * s, 14 * s);
   ctx.fillStyle = 'rgba(255,255,255,0.14)';
   ctx.fillRect(g.x - 7.5 * s, shoulderY, 3.5 * s, 14 * s);
+  // The club's kit pattern, clipped to the torso; keepers stay solid.
+  if (p.role !== 'goalkeeper') drawKitPattern(ctx, g.x - 7.5 * s, shoulderY, 15 * s, 14 * s, team);
   ctx.restore();
   ctx.stroke();
   ctx.fillStyle = '#ffffff';
@@ -901,12 +980,33 @@ function drawConfetti(ctx, dt) {
   ctx.globalAlpha = 1;
 }
 
+// Warm pools of floodlight on the turf, plus a soft vignette that
+// pulls the eye to the middle of the frame. Kept faint so the pitch
+// never loses its read.
+function drawLightPools(ctx) {
+  for (const px of [150, 480, 810]) {
+    const pool = ctx.createRadialGradient(px, 360, 20, px, 360, 340);
+    pool.addColorStop(0, 'rgba(255,244,200,0.06)');
+    pool.addColorStop(1, 'rgba(255,244,200,0)');
+    ctx.fillStyle = pool;
+    ctx.fillRect(px - 340, 60, 680, 540);
+  }
+  const vig = ctx.createRadialGradient(VIEW.width / 2, 330, 240, VIEW.width / 2, 330, 560);
+  vig.addColorStop(0, 'rgba(5,10,20,0)');
+  vig.addColorStop(1, 'rgba(5,10,20,0.16)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, VIEW.width, VIEW.height);
+}
+
 function drawMatchScene(ctx, world, now, dt, replayFrame, hideTags) {
   const players = replayFrame ? replayFrame.players : world.players;
   const ball = replayFrame ? replayFrame.ball : world.ball;
   const score = replayFrame ? replayFrame.score : world.score;
-  drawStands(ctx, now, world.crowdExcite, world.crowdWave || 0);
-  drawPitch(ctx);
+  drawStands(ctx, now, world.crowdExcite, world.crowdWave || 0, world.goalFlash || 0);
+  drawPitch(ctx, world.netRipple || null);
+  // Floodlight pools on the turf and a soft vignette: the frame reads
+  // as a night match under the lights instead of flat daylight.
+  drawLightPools(ctx);
   // Y-sort: players lower on the screen (nearer the camera) draw over
   // players higher up, so bodies overlap like a broadcast frame.
   const order = players.map((p, i) => i).sort((a, b) => players[a].y - players[b].y);
@@ -990,7 +1090,7 @@ function drawSetPieceBanner(ctx, world) {
 }
 
 function drawTitle(ctx, world, now) {
-  drawStands(ctx, now, 0.25, 0);
+  drawStands(ctx, now, 0.25, 0, 0);
   drawPitch(ctx);
   ctx.fillStyle = 'rgba(5,10,20,0.62)';
   ctx.fillRect(0, 0, VIEW.width, VIEW.height);
@@ -1062,7 +1162,7 @@ function drawLineup(ctx, world, side, x, y) {
 }
 
 function drawTeamSelect(ctx, view, now) {
-  drawStands(ctx, now, 0.15, 0);
+  drawStands(ctx, now, 0.15, 0, 0);
   ctx.fillStyle = 'rgba(5,10,20,0.78)';
   ctx.fillRect(0, 0, VIEW.width, VIEW.height);
   ctx.textAlign = 'center';
@@ -1135,11 +1235,17 @@ function drawTeamRow(ctx, view, row, y, label) {
     ctx.lineWidth = selected ? 3 : 1;
     ctx.strokeStyle = selected ? '#ffd23e' : 'rgba(255,255,255,0.25)';
     ctx.stroke();
-    // Shirt swatch.
+    // Shirt swatch, with the club's kit pattern clipped inside it.
     ctx.fillStyle = team.shirt;
     ctx.beginPath();
     ctx.arc(x + cardW / 2, y + 30, 20, 0, Math.PI * 2);
     ctx.fill();
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x + cardW / 2, y + 30, 20, 0, Math.PI * 2);
+    ctx.clip();
+    drawKitPattern(ctx, x + cardW / 2 - 20, y + 10, 40, 40, team);
+    ctx.restore();
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 14px sans-serif';
     ctx.textAlign = 'center';
@@ -1217,7 +1323,7 @@ function drawHalfTime(ctx, world) {
 }
 
 function drawFullTime(ctx, world) {
-  ctx.fillStyle = 'rgba(5,10,20,0.86)';
+  ctx.fillStyle = 'rgba(5,10,20,0.80)';
   ctx.fillRect(0, 0, VIEW.width, VIEW.height);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -1253,7 +1359,7 @@ function drawFullTime(ctx, world) {
       ? `${motm.saves} save${motm.saves === 1 ? '' : 's'}`
       : `${motm.goals} goal${motm.goals === 1 ? '' : 's'}`;
     ctx.font = 'bold 17px sans-serif';
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = '#ffd23e';
     ctx.fillText(`MAN OF THE MATCH  •  ${motm.name} (${team.short})  •  ${detail}`, VIEW.width / 2, 300);
   }
   // Stats start a touch lower than half-time's, so the winner line and
@@ -1302,6 +1408,8 @@ function drawStatsBlock(ctx, world, y) {
   ctx.fillStyle = '#9fb2d8';
   ctx.font = '13px sans-serif';
   ctx.fillText(`${world.homeTeam.short}          ${world.awayTeam.short}`, VIEW.width / 2, y - 24);
+  ctx.fillStyle = 'rgba(255,210,62,0.5)';
+  ctx.fillRect(VIEW.width / 2 - 100, y - 14, 200, 1);
 }
 
 export function drawWorld(ctx, world, view, now, dt) {
@@ -1328,15 +1436,33 @@ export function drawWorld(ctx, world, view, now, dt) {
     drawConfetti(ctx, dt);
   } else if (view.screen === 'paused') {
     drawMatchScene(ctx, world, now, dt, null, true);
-    ctx.fillStyle = 'rgba(5,10,20,0.6)';
+    ctx.fillStyle = 'rgba(5,10,20,0.62)';
     ctx.fillRect(0, 0, VIEW.width, VIEW.height);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 48px sans-serif';
+    // A proper pause card: score, and every control at a glance.
+    const pw = 380;
+    const ph = 236;
+    const px = VIEW.width / 2 - pw / 2;
+    const py = VIEW.height / 2 - ph / 2;
+    ctx.fillStyle = 'rgba(8,16,32,0.95)';
+    roundRect(ctx, px, py, pw, ph, 14);
+    ctx.fill();
+    ctx.fillStyle = '#ffd23e';
+    ctx.fillRect(px + 24, py, pw - 48, 2);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('PAUSED', VIEW.width / 2, VIEW.height / 2);
-    ctx.font = '16px sans-serif';
-    ctx.fillText('Press P to resume', VIEW.width / 2, VIEW.height / 2 + 44);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 40px sans-serif';
+    ctx.fillText('PAUSED', VIEW.width / 2, py + 44);
+    drawScoreLine(ctx, world, py + 92);
+    ctx.font = '15px sans-serif';
+    ctx.fillStyle = '#dfe8ff';
+    const pauseLines = [
+      'P — Resume',
+      `M — Sound: ${view.muted ? 'OFF' : 'ON'}`,
+      'R — Restart match',
+      'Hold click — Charge a shot  •  Space — Pass',
+    ];
+    pauseLines.forEach((line, i) => ctx.fillText(line, VIEW.width / 2, py + 132 + i * 24));
   } else if (world.phase === 'replay' && world.replay && world.replay.frames.length > 0) {
     const frame = world.replay.frames[world.replay.index];
     drawMatchScene(ctx, world, now, dt, frame);

@@ -112,6 +112,7 @@ export function createWorld(seed, homeIndex, awayIndex, difficultyKey) {
     switchTimer: 0,
     kickoffTeam: 'home',
     goalFlash: 0,
+    netRipple: null,
   };
   for (let slot = 0; slot < MATCH.playersPerTeam; slot++) {
     const homeSpot = formationSpot(homeTeam, slot, 1);
@@ -835,6 +836,9 @@ function onGoal(world, scoringTeam) {
   world.crowdWave = 1;
   world.hitStop = 0.16;
   world.goalFlash = 1;
+  // The net bulges where the ball hit it, then settles: the ripple
+  // is strongest on the goal that was just scored in.
+  world.netRipple = { side: scoringTeam === 'home' ? 1 : 0, t: 1 };
   // Freeze the replay buffer: keep the last 3 seconds for the replay.
   const frames = world.replayFrames.slice(-Math.floor(MATCH.replaySeconds * REPLAY_FPS));
   world.replay = { frames, index: 0 };
@@ -902,6 +906,10 @@ export function updateWorld(world, input, dt) {
     world.crowdExcite = Math.max(0, world.crowdExcite - dt * 0.3);
     world.crowdWave = Math.max(0, world.crowdWave - dt * 0.25);
     world.goalFlash = Math.max(0, world.goalFlash - dt * 0.8);
+    if (world.netRipple) {
+      world.netRipple.t -= dt * 0.9;
+      if (world.netRipple.t <= 0) world.netRipple = null;
+    }
     if (world.phaseTimer <= 0) {
       world.phase = 'replay';
       world.replayTimer = 0;
@@ -954,6 +962,10 @@ export function updateWorld(world, input, dt) {
   }
   world.crowdWave = Math.max(0, world.crowdWave - dt * 0.25);
   world.shotClock = Math.max(0, world.shotClock - dt);
+  if (world.netRipple) {
+    world.netRipple.t -= dt * 0.9;
+    if (world.netRipple.t <= 0) world.netRipple = null;
+  }
 
   // A charge dies if the shooter loses the ball mid-charge.
   if (world.charging && world.ball.owner !== world.players[world.controlledIndex]) {

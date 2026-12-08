@@ -38,6 +38,8 @@ export function stageScene(world, name) {
     world.crowdExcite = 1;
     world.crowdWave = 1;
     world.goalFlash = 1;
+    // The ball is in the right-hand net, so the net is still bulging.
+    world.netRipple = { side: 1, t: 0.85 };
     setPositions(world, [
       [0, 60, 300], [1, 900, 300], [2, 280, 150], [3, 760, 160], [4, 280, 300], [5, 760, 300],
       [6, 280, 450], [7, 760, 450], [8, 430, 220], [9, 640, 200], [10, 480, 380], [11, 560, 420],

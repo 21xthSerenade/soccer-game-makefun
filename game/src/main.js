@@ -28,6 +28,7 @@ const view = {
   selectRow: 0,
   difficulty: 'pro',
   shake: 0,
+  muted: false,
 };
 
 let world = createWorld(seed, view.selectedHome, view.selectedAway, view.difficulty);
@@ -151,6 +152,7 @@ function update(dt) {
   if (input.consumePress('mutePressed')) {
     muted = !muted;
     setMuted(muted);
+    view.muted = muted;
   }
   if (view.screen === 'select') {
     handleSelectInput();
