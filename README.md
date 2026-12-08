@@ -38,8 +38,9 @@ player or commercial-game name, logo or asset appears anywhere.
 | Merapi FC | MRP | Orange / black |
 | Cendrawasih FC | CEN | Green / white |
 
-Each squad has seven players (goalkeeper, two defenders, two midfielders,
-two forwards) with fictional names and shirt numbers shown on their kits.
+Each squad has eleven players in a 4-3-3 (goalkeeper, four defenders,
+three midfielders, three forwards) with fictional names and shirt
+numbers shown on their kits.
 
 ## Presentation
 
@@ -78,8 +79,8 @@ two forwards) with fictional names and shirt numbers shown on their kits.
 
 From the entry directory (outside this repository):
 
-- `node tools/test-logic.mjs` — 9 deterministic logic tests (physics,
-  goals, timer, kickoff, AI, passing, shooting)
+- `node tools/test-logic.mjs` — 11 deterministic logic tests (squads,
+  formation, physics, goals, timer, kickoff, AI, passing, shooting)
 - `node tools/shots.mjs` — takes the 4 screenshots with Playwright,
   checks 0 console/page errors and a live play-test
   (kick off, ball moves, pause, resume)

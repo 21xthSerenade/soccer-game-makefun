@@ -2,7 +2,7 @@
 // Screens: team select -> title -> match (play, goal, replay, half-time,
 // full-time) -> restart. The match itself lives in world.js.
 
-import { TEAMS, VIEW } from './config.js';
+import { PITCH, TEAMS, VIEW } from './config.js';
 import { createInput } from './input.js';
 import { drawWorld, projectPoint, spawnGoalConfetti, unprojectPoint } from './render.js';
 import { playSound, setMuted, unlockSound } from './sound.js';
@@ -185,7 +185,8 @@ function update(dt) {
   input.aimX = aimSX;
   input.aimY = aimSY;
   if (world.phase === 'goal' && prevPhase !== 'goal') {
-    const goalX = world.lastScorer && world.lastScorer.team === 'home' ? 920 : 40;
+    // Confetti bursts just inside the goal that was scored in.
+    const goalX = world.lastScorer && world.lastScorer.team === 'home' ? PITCH.right - 8 : PITCH.left + 8;
     const goalScreen = projectPoint(goalX, 300);
     spawnGoalConfetti(goalScreen.x, goalScreen.y);
     view.shake = 12;

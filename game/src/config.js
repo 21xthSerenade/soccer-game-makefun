@@ -1,9 +1,11 @@
 // Stadion Nusantara soccer: all tuning in one place.
 // Pitch is a 960x600 canvas. Home (Garuda, red) attacks the right goal,
 // away (Komodo, blue) attacks the left goal. Match length is 2 minutes.
-// The pitch is long and broadcast-wide: 912 by 392 world units, about
-// 2.3 to 1, so it reads as a proper football pitch on the Tele Broadcast
-// camera instead of a short wedge. Centre stays at (480, 300).
+// The pitch is long and broadcast-wide: 1000 by 408 world units, about
+// 2.4 to 1, so it reads as a proper football pitch on the Tele Broadcast
+// camera instead of a short wedge. Centre stays at (480, 300). The pitch
+// is wider than the canvas on purpose: the broadcast camera compresses
+// it back to full-bleed, which gives 22 players room to play.
 
 export const VIEW = {
   width: 960,
@@ -11,10 +13,10 @@ export const VIEW = {
 };
 
 export const PITCH = {
-  left: 24,
-  top: 104,
-  right: 936,
-  bottom: 496,
+  left: -20,
+  top: 96,
+  right: 980,
+  bottom: 504,
   goalDepth: 26,
   goalMouthTop: 236,
   goalMouthBottom: 364,
@@ -26,7 +28,7 @@ export const MATCH = {
   halves: 2,
   goalCelebrationSeconds: 2.6,
   replaySeconds: 3.0,
-  playersPerTeam: 7,
+  playersPerTeam: 11,
 };
 
 export const BALL = {
@@ -56,14 +58,21 @@ export const PLAYER = {
 
 // Formation spots, as fractions of the pitch (x across, y down) for a team
 // attacking right. Away spots are mirrored by the world code.
+// A full real 4-3-3: one goalkeeper, four defenders, three midfielders,
+// three forwards. The back four spread across the whole width, the
+// midfield three hold the middle, and the front three stretch the play.
 export const FORMATION = [
-  { role: 'goalkeeper', x: 0.05, y: 0.5 },
-  { role: 'defender', x: 0.22, y: 0.22 },
-  { role: 'defender', x: 0.22, y: 0.78 },
-  { role: 'midfielder', x: 0.45, y: 0.32 },
-  { role: 'midfielder', x: 0.45, y: 0.68 },
-  { role: 'forward', x: 0.68, y: 0.35 },
-  { role: 'forward', x: 0.68, y: 0.65 },
+  { role: 'goalkeeper', x: 0.04, y: 0.5 },
+  { role: 'defender', x: 0.18, y: 0.14 },
+  { role: 'defender', x: 0.18, y: 0.38 },
+  { role: 'defender', x: 0.18, y: 0.62 },
+  { role: 'defender', x: 0.18, y: 0.86 },
+  { role: 'midfielder', x: 0.40, y: 0.22 },
+  { role: 'midfielder', x: 0.42, y: 0.5 },
+  { role: 'midfielder', x: 0.40, y: 0.78 },
+  { role: 'forward', x: 0.66, y: 0.24 },
+  { role: 'forward', x: 0.70, y: 0.5 },
+  { role: 'forward', x: 0.66, y: 0.76 },
 ];
 
 // Four original fictional clubs. No real club, player or commercial-game
@@ -112,19 +121,24 @@ export const TEAMS = [
 ];
 
 // Fictional player names (first + last) and shirt numbers, one per squad slot.
-// Order matches FORMATION: goalkeeper, defender, defender, midfielder,
-// midfielder, forward, forward.
+// Order matches FORMATION: goalkeeper, four defenders, three midfielders,
+// three forwards. Numbers follow the classic 1-11: keeper 1, backs 2-5,
+// midfield 6, 8, 10, forwards 7, 9, 11.
 export const SQUAD_NAMES = [
   ['Raka', 'Pratama'],
+  ['Andi', 'Kusuma'],
+  ['Yoga', 'Santoso'],
   ['Dimas', 'Saputra'],
   ['Budi', 'Wijaya'],
+  ['Eko', 'Wibowo'],
   ['Fajar', 'Nugraha'],
   ['Ahmad', 'Fauzi'],
+  ['Putra', 'Hidayat'],
   ['Dewa', 'Mahendra'],
   ['Rizky', 'Ramadhan'],
 ];
 
-export const SQUAD_NUMBERS = [1, 4, 5, 8, 10, 9, 11];
+export const SQUAD_NUMBERS = [1, 2, 3, 4, 5, 6, 8, 10, 7, 9, 11];
 
 export const COMMENTARY_LINES = {
   kickoff: ['We are underway at Stadion Nusantara!', 'The referee blows the whistle, and we are off!'],

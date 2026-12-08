@@ -24,11 +24,14 @@ let confettiSeed = 0;
 // The taper is gentle on purpose: the far touchline is only a little
 // shorter than the near one, and the pitch spans most of the frame
 // height, so the long pitch reads long instead of squashed into a wedge.
+// The scales are also what make the wider world pitch fit: the pitch is
+// 1000 units wide in the world, and the near scale of 0.96 pulls its
+// corners back inside the 960-pixel frame.
 const CAM = {
   farY: 108,
   nearY: VIEW.height - 26,
-  farScale: 0.86,
-  nearScale: 1.03,
+  farScale: 0.80,
+  nearScale: 0.96,
   depthPow: 1.0,
 };
 
@@ -727,7 +730,9 @@ function drawFullTime(ctx, world) {
     VIEW.width / 2,
     272,
   );
-  drawStatsBlock(ctx, world, 312);
+  // Stats start a touch lower than half-time's, so the winner line and
+  // the GRD/KMD header never crowd each other.
+  drawStatsBlock(ctx, world, 320);
   ctx.fillStyle = '#ffd23e';
   ctx.font = 'bold 19px sans-serif';
   ctx.fillText('Press R to play again', VIEW.width / 2, 436);
