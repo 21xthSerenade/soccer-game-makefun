@@ -1,15 +1,88 @@
-// Stadion Nusantara presentation: pitch, crowd, TV scoreboard bug,
-// commentary ticker, goal celebration, replay, team select and screens.
-// Draws the world state onto a 2D canvas. All art is code-drawn.
+// Stadion Nusantara presentation: broadcast camera, pitch, crowd, TV
+// scoreboard bug, commentary ticker, goal celebration, replay, team
+// select and screens. Draws the world state onto a 2D canvas.
+// All art is code-drawn. The camera is a Tele Broadcast style view:
+// the far touchline is compressed toward the top of the frame, the near
+// touchline runs along the bottom edge, and the stands fill the top band.
+// The projection is render-time only: world.js never sees screen
+// coordinates, and every gameplay number stays in world space.
 
 import { PITCH, TEAMS, VIEW } from './config.js';
 import { clamp } from './random.js';
 
 const CROWD_COLORS = ['#e8e8e8', '#f2c200', '#d7263d', '#1d5fd6', '#0e9e6e', '#ff7a1a', '#e86a17', '#ffffff'];
 const CONFETTI_COLORS = ['#f2c200', '#d7263d', '#1d5fd6', '#0e9e6e', '#ff7a1a', '#ffffff'];
+const SKIN_TONES = ['#e8b98a', '#d9a06b', '#f0c297', '#c98d5a'];
 
 const confetti = [];
 let confettiSeed = 0;
+
+// Broadcast camera: how world ground (x, y) maps to the screen.
+// farY is the screen height of the far touchline, nearY the near one;
+// the scale grows from the far side to the near side, so far players
+// and the far goal read smaller, exactly like a TV broadcast.
+const CAM = {
+  farY: 150,
+  nearY: VIEW.height,
+  farScale: 0.70,
+  nearScale: 1.12,
+  depthPow: 0.92,
+};
+
+export function projectPoint(wx, wy) {
+  const t = clamp((wy - PITCH.top) / (PITCH.bottom - PITCH.top), 0, 1);
+  const s = CAM.farScale + (CAM.nearScale - CAM.farScale) * t;
+  const x = VIEW.width / 2 + (wx - VIEW.width / 2) * s;
+  const y = CAM.farY + (CAM.nearY - CAM.farY) * Math.pow(t, CAM.depthPow);
+  return { x, y, s, t };
+}
+
+// Inverse of projectPoint: screen pixels back to world ground.
+// Used for the mouse aim, so a click shoots toward the spot the
+// player sees, not toward a top-down coordinate.
+export function unprojectPoint(sx, sy) {
+  const u = clamp((sy - CAM.farY) / (CAM.nearY - CAM.farY), 0, 1);
+  const t = Math.pow(u, 1 / CAM.depthPow);
+  const s = CAM.farScale + (CAM.nearScale - CAM.farScale) * t;
+  const x = VIEW.width / 2 + (sx - VIEW.width / 2) / s;
+  const y = PITCH.top + t * (PITCH.bottom - PITCH.top);
+  return { x, y };
+}
+
+function quad(ctx, a, b, c, d) {
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.lineTo(c.x, c.y);
+  ctx.lineTo(d.x, d.y);
+  ctx.closePath();
+}
+
+function seg(ctx, a, b) {
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.stroke();
+}
+
+function polyline(ctx, points) {
+  ctx.beginPath();
+  ctx.moveTo(points[0].x, points[0].y);
+  for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
+}
+
+function circlePoints(cx, cy, r, steps) {
+  const pts = [];
+  for (let i = 0; i <= steps; i++) {
+    const a = (i / steps) * Math.PI * 2;
+    pts.push(projectPoint(cx + Math.cos(a) * r, cy + Math.sin(a) * r));
+  }
+  return pts;
+}
+
+function lerpPoint(a, b, f) {
+  return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, s: a.s + (b.s - a.s) * f };
+}
 
 export function spawnGoalConfetti(x, y) {
   confettiSeed += 1;
@@ -33,165 +106,309 @@ export function spawnGoalConfetti(x, y) {
 function crowdDot(index, t, excite) {
   const hash = Math.sin(index * 127.1 + 311.7) * 43758.5453;
   const frac = hash - Math.floor(hash);
-  const x = 20 + frac * (VIEW.width - 40);
-  const band = index % 2 === 0 ? 0 : 1;
-  const y = band === 0 ? 14 + (index % 5) * 9 : VIEW.height - 14 - (index % 5) * 9;
+  const x = 12 + frac * (VIEW.width - 24);
+  const row = index % 4;
+  const y = 16 + row * 30 + (index % 3) * 4;
   const jump = excite > 0.05 ? Math.abs(Math.sin(t * 9 + index * 1.7)) * 10 * excite : Math.abs(Math.sin(t * 1.3 + index)) * 1.5;
   return { x, y: y - jump, color: CROWD_COLORS[index % CROWD_COLORS.length] };
 }
 
-function drawCrowd(ctx, t, excite) {
+// Dark stadium: the whole frame is painted first, so no white shows
+// anywhere. The stands fill the top band, with an LED board strip
+// along the far touchline.
+function drawStands(ctx, t, excite) {
+  ctx.fillStyle = '#0a1424';
+  ctx.fillRect(0, 0, VIEW.width, VIEW.height);
   ctx.fillStyle = '#101c2e';
-  ctx.fillRect(0, 0, VIEW.width, 58);
-  ctx.fillRect(0, VIEW.height - 58, VIEW.width, 58);
-  for (let i = 0; i < 260; i++) {
+  ctx.fillRect(0, 0, VIEW.width, CAM.farY);
+  for (let r = 0; r < 4; r++) {
+    ctx.fillStyle = r % 2 === 0 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.18)';
+    ctx.fillRect(0, 8 + r * 32, VIEW.width, 32);
+  }
+  for (let i = 0; i < 320; i++) {
     const d = crowdDot(i, t, excite);
     ctx.fillStyle = d.color;
     ctx.beginPath();
     ctx.arc(d.x, d.y, 3, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.fillStyle = 'rgba(255,255,255,0.08)';
-  ctx.fillRect(0, 56, VIEW.width, 2);
-  ctx.fillRect(0, VIEW.height - 58, VIEW.width, 2);
+  // LED board strip along the far touchline.
+  const farLeft = projectPoint(PITCH.left, PITCH.top);
+  const farRight = projectPoint(PITCH.right, PITCH.top);
+  ctx.fillStyle = '#0a1424';
+  ctx.fillRect(farLeft.x, CAM.farY - 14, farRight.x - farLeft.x, 14);
+  ctx.fillStyle = '#ffd23e';
+  ctx.fillRect(farLeft.x, CAM.farY - 14, farRight.x - farLeft.x, 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 10px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('GARUDA SOCCER  •  STADION NUSANTARA  •  MAKE.FUN', (farLeft.x + farRight.x) / 2, CAM.farY - 6);
 }
 
 function drawPitch(ctx) {
   const { left, top, right, bottom } = PITCH;
   const w = right - left;
   const h = bottom - top;
-  // Mow stripes.
+  const cy = (top + bottom) / 2;
+  // Mow stripes, as projected quads.
   for (let i = 0; i < 8; i++) {
+    const x0 = left + (i * w) / 8;
+    const x1 = left + ((i + 1) * w) / 8;
     ctx.fillStyle = i % 2 === 0 ? '#2f9e44' : '#2a8f3c';
-    ctx.fillRect(left + (i * w) / 8, top, w / 8, h);
+    quad(
+      ctx,
+      projectPoint(x0, top),
+      projectPoint(x1, top),
+      projectPoint(x1, bottom),
+      projectPoint(x0, bottom),
+    );
+    ctx.fill();
   }
-  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
-  ctx.lineWidth = PITCH.lineWidth;
-  ctx.strokeRect(left, top, w, h);
+  ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+  ctx.lineWidth = 2.5;
+  // Outer boundary.
+  quad(
+    ctx,
+    projectPoint(left, top),
+    projectPoint(right, top),
+    projectPoint(right, bottom),
+    projectPoint(left, bottom),
+  );
+  ctx.stroke();
   // Halfway line and centre circle.
-  ctx.beginPath();
-  ctx.moveTo((left + right) / 2, top);
-  ctx.lineTo((left + right) / 2, bottom);
+  seg(ctx, projectPoint((left + right) / 2, top), projectPoint((left + right) / 2, bottom));
+  polyline(ctx, circlePoints((left + right) / 2, cy, 62, 28));
   ctx.stroke();
-  ctx.beginPath();
-  ctx.arc((left + right) / 2, (top + bottom) / 2, 62, 0, Math.PI * 2);
-  ctx.stroke();
+  const spot = projectPoint((left + right) / 2, cy);
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.arc((left + right) / 2, (top + bottom) / 2, 4, 0, Math.PI * 2);
+  ctx.arc(spot.x, spot.y, 3.5, 0, Math.PI * 2);
   ctx.fill();
   // Penalty boxes and six-yard boxes, both ends.
   for (const side of [0, 1]) {
     const x0 = side === 0 ? left : right;
     const dir = side === 0 ? 1 : -1;
-    ctx.strokeRect(Math.min(x0, x0 + dir * 120), top + 92, 120, h - 184);
-    ctx.strokeRect(Math.min(x0, x0 + dir * 48), top + 168, 48, h - 336);
+    quad(
+      ctx,
+      projectPoint(x0, top + 92),
+      projectPoint(x0 + dir * 120, top + 92),
+      projectPoint(x0 + dir * 120, bottom - 92),
+      projectPoint(x0, bottom - 92),
+    );
+    ctx.stroke();
+    quad(
+      ctx,
+      projectPoint(x0, top + 168),
+      projectPoint(x0 + dir * 48, top + 168),
+      projectPoint(x0 + dir * 48, bottom - 168),
+      projectPoint(x0, bottom - 168),
+    );
+    ctx.stroke();
+    const ps = projectPoint(x0 + dir * 84, cy);
+    ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(x0 + dir * 84, (top + bottom) / 2, 4, 0, Math.PI * 2);
+    ctx.arc(ps.x, ps.y, 3.5, 0, Math.PI * 2);
     ctx.fill();
     // Corner arcs.
-    for (const cy of [top, bottom]) {
-      ctx.beginPath();
-      ctx.arc(x0, cy, 14, 0, Math.PI * 2);
+    for (const cornerY of [top, bottom]) {
+      const pts = [];
+      for (let i = 0; i <= 8; i++) {
+        const a = (i / 8) * (Math.PI / 2);
+        const px = x0 + dir * Math.cos(a) * 14;
+        const py = cornerY + (cornerY === top ? 1 : -1) * Math.sin(a) * 14;
+        pts.push(projectPoint(px, py));
+      }
+      polyline(ctx, pts);
       ctx.stroke();
     }
   }
-  // Goals: white posts and net.
-  for (const side of [0, 1]) {
-    const gx = side === 0 ? left : right;
-    const dir = side === 0 ? -1 : 1;
-    ctx.fillStyle = 'rgba(255,255,255,0.16)';
-    ctx.fillRect(Math.min(gx, gx + dir * PITCH.goalDepth), PITCH.goalMouthTop, PITCH.goalDepth, PITCH.goalMouthBottom - PITCH.goalMouthTop);
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(Math.min(gx, gx + dir * PITCH.goalDepth), PITCH.goalMouthTop, PITCH.goalDepth, PITCH.goalMouthBottom - PITCH.goalMouthTop);
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(gx, PITCH.goalMouthTop, 5, 0, Math.PI * 2);
-    ctx.arc(gx, PITCH.goalMouthBottom, 5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.lineWidth = PITCH.lineWidth;
+  // Goals, both ends.
+  drawGoal(ctx, 0);
+  drawGoal(ctx, 1);
+}
+
+function drawGoal(ctx, side) {
+  const gx = side === 0 ? PITCH.left : PITCH.right;
+  const dir = side === 0 ? -1 : 1;
+  const postH = 26;
+  const top = projectPoint(gx, PITCH.goalMouthTop);
+  const bottom = projectPoint(gx, PITCH.goalMouthBottom);
+  const backTop = projectPoint(gx + dir * PITCH.goalDepth, PITCH.goalMouthTop);
+  const backBottom = projectPoint(gx + dir * PITCH.goalDepth, PITCH.goalMouthBottom);
+  const topPostTop = { x: top.x, y: top.y - postH * top.s };
+  const bottomPostTop = { x: bottom.x, y: bottom.y - postH * bottom.s };
+  const backTopTop = { x: backTop.x, y: backTop.y - postH * backTop.s };
+  const backBottomTop = { x: backBottom.x, y: backBottom.y - postH * backBottom.s };
+  // Net side face with a mesh pattern.
+  ctx.fillStyle = 'rgba(255,255,255,0.13)';
+  quad(ctx, top, backTop, backBottom, bottom);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.30)';
+  ctx.lineWidth = 1;
+  for (const f of [1 / 3, 2 / 3]) {
+    seg(ctx, lerpPoint(top, backTop, f), lerpPoint(bottom, backBottom, f));
   }
+  for (const f of [0.25, 0.5, 0.75]) {
+    seg(ctx, lerpPoint(top, bottom, f), lerpPoint(backTop, backBottom, f));
+  }
+  // Net top edges and back edge.
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+  seg(ctx, topPostTop, backTopTop);
+  seg(ctx, bottomPostTop, backBottomTop);
+  seg(ctx, backTopTop, backBottomTop);
+  seg(ctx, backTop, backBottom);
+  // White posts and crossbar, drawn last so they stand out.
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  seg(ctx, top, topPostTop);
+  seg(ctx, bottom, bottomPostTop);
+  seg(ctx, topPostTop, bottomPostTop);
+  ctx.lineCap = 'butt';
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(top.x, top.y, 3.5, 0, Math.PI * 2);
+  ctx.arc(bottom.x, bottom.y, 3.5, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 function drawBall(ctx, ball) {
+  const g = projectPoint(ball.x, ball.y);
+  const s = g.s;
   const shadowScale = 1 - Math.min(ball.z / 120, 0.55);
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
   ctx.beginPath();
-  ctx.ellipse(ball.x, ball.y + 5, 8 * shadowScale + 2, 3.5 * shadowScale + 1, 0, 0, Math.PI * 2);
+  ctx.ellipse(g.x, g.y + 2 * s, (8 * shadowScale + 2) * s, (3.5 * shadowScale + 1) * s, 0, 0, Math.PI * 2);
   ctx.fill();
-  // Pass trail.
+  // Pass trail, projected.
   if (ball.trail && ball.trail.length > 2) {
     ctx.strokeStyle = 'rgba(255,255,255,0.55)';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(ball.trail[0].x, ball.trail[0].y);
-    for (const p of ball.trail) ctx.lineTo(p.x, p.y);
+    const first = projectPoint(ball.trail[0].x, ball.trail[0].y);
+    ctx.moveTo(first.x, first.y);
+    for (const p of ball.trail) {
+      const q = projectPoint(p.x, p.y);
+      ctx.lineTo(q.x, q.y);
+    }
     ctx.stroke();
   }
-  const by = ball.y - ball.z * 0.55;
+  // The ball rises above its shadow when a shot climbs.
+  const by = g.y - ball.z * 0.55 * s;
   ctx.fillStyle = '#ffffff';
   ctx.strokeStyle = '#111111';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.arc(ball.x, by, 7, 0, Math.PI * 2);
+  ctx.arc(g.x, by, 7.5 * s, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = '#111111';
   ctx.beginPath();
-  ctx.arc(ball.x - 2, by - 1, 1.8, 0, Math.PI * 2);
-  ctx.arc(ball.x + 2.5, by + 2, 1.5, 0, Math.PI * 2);
+  ctx.arc(g.x - 2 * s, by - 1 * s, 1.9 * s, 0, Math.PI * 2);
+  ctx.arc(g.x + 2.5 * s, by + 2 * s, 1.6 * s, 0, Math.PI * 2);
   ctx.fill();
 }
 
+// A small stylised person, not a dot: head, kit torso with the shirt
+// number, shorts, legs that run, arms that swing, and a shadow under
+// the feet. Feet stand on the projected ground point; the body rises
+// straight up in screen space, like a broadcast camera sees it.
 function drawPlayer(ctx, p, team, controlled, now) {
+  const g = projectPoint(p.x, p.y);
+  const s = g.s;
   const shirt = p.role === 'goalkeeper' ? team.keeperShirt : team.shirt;
+  const skin = SKIN_TONES[p.number % SKIN_TONES.length];
+  const speed = Math.hypot(p.vx || 0, p.vy || 0);
+  const run = clamp(speed / 240, 0, 1);
+  const phase = now * (5 + 9 * run) + p.number * 1.7;
+  const swing = run * 6.5 * s;
+  const legSwing = Math.sin(phase) * swing;
+  const armSwing = Math.sin(phase + Math.PI) * swing * 0.7;
+  const hipY = g.y - 15 * s;
+  const shoulderY = g.y - 27 * s;
+  const headR = 5 * s;
+  const headY = g.y - 33 * s;
+  const fx = (p.facing || 1) >= 0 ? 1 : -1;
+  // Shadow on the ground.
+  ctx.fillStyle = 'rgba(0,0,0,0.32)';
+  ctx.beginPath();
+  ctx.ellipse(g.x, g.y + 2 * s, 12 * s, 3.5 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Controlled-player ring on the ground.
   if (controlled) {
     ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.arc(p.x, p.y, 19, 0, Math.PI * 2);
+    ctx.ellipse(g.x, g.y + 1 * s, 16 * s, 5.5 * s, 0, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.moveTo(p.x, p.y - 30);
-    ctx.lineTo(p.x - 6, p.y - 40);
-    ctx.lineTo(p.x + 6, p.y - 40);
-    ctx.closePath();
-    ctx.fill();
   }
-  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  // Legs: alternating strides while running, together when standing.
+  ctx.strokeStyle = '#232733';
+  ctx.lineWidth = 3.6 * s;
+  ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.ellipse(p.x, p.y + 10, 10, 4, 0, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.moveTo(g.x - 2.8 * s, hipY);
+  ctx.lineTo(g.x - 2.8 * s + legSwing, g.y - 1 * s);
+  ctx.moveTo(g.x + 2.8 * s, hipY);
+  ctx.lineTo(g.x + 2.8 * s - legSwing, g.y - 1 * s);
+  ctx.stroke();
+  // Shorts.
+  ctx.fillStyle = team.shorts;
+  ctx.fillRect(g.x - 6 * s, hipY - 3 * s, 12 * s, 5 * s);
+  // Arms, swinging opposite the legs.
+  ctx.strokeStyle = skin;
+  ctx.lineWidth = 2.8 * s;
+  ctx.beginPath();
+  ctx.moveTo(g.x - 6.5 * s, shoulderY + 2 * s);
+  ctx.lineTo(g.x - 8 * s + armSwing, hipY - 2 * s);
+  ctx.moveTo(g.x + 6.5 * s, shoulderY + 2 * s);
+  ctx.lineTo(g.x + 8 * s - armSwing, hipY - 2 * s);
+  ctx.stroke();
+  // Torso in the kit colour, with the shirt number.
   ctx.fillStyle = shirt;
   ctx.strokeStyle = 'rgba(0,0,0,0.45)';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.arc(p.x, p.y, 13, 0, Math.PI * 2);
+  ctx.lineWidth = 1.2;
+  roundRect(ctx, g.x - 7 * s, shoulderY, 14 * s, 13 * s, 3.5 * s);
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 11px sans-serif';
+  ctx.font = `bold ${Math.max(7, 9 * s)}px sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(String(p.number), p.x, p.y + 0.5);
-  // Stamina bar under the controlled player.
+  ctx.fillText(String(p.number), g.x, shoulderY + 6.5 * s);
+  // Head with hair, turned slightly toward the facing direction.
+  ctx.fillStyle = skin;
+  ctx.beginPath();
+  ctx.arc(g.x + fx * 1.2 * s, headY, headR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#20242e';
+  ctx.beginPath();
+  ctx.arc(g.x + fx * 1.2 * s, headY - 1 * s, headR, Math.PI * 1.05, Math.PI * 1.95);
+  ctx.fill();
+  // Stamina bar, name tag and marker above the controlled player.
   if (controlled) {
-    const w = 30;
+    const w = 30 * s;
+    const barY = g.y - 44 * s;
     ctx.fillStyle = 'rgba(0,0,0,0.55)';
-    ctx.fillRect(p.x - w / 2, p.y + 20, w, 5);
+    ctx.fillRect(g.x - w / 2, barY, w, 5 * s);
     ctx.fillStyle = p.stamina > 30 ? '#37d67a' : '#ffb020';
-    ctx.fillRect(p.x - w / 2, p.y + 20, (w * p.stamina) / 100, 5);
-    ctx.font = 'bold 11px sans-serif';
+    ctx.fillRect(g.x - w / 2, barY, (w * p.stamina) / 100, 5 * s);
+    ctx.font = `bold ${Math.max(9, 11 * s)}px sans-serif`;
     ctx.fillStyle = '#ffffff';
     ctx.strokeStyle = 'rgba(0,0,0,0.7)';
     ctx.lineWidth = 3;
     const label = `${p.shortName} ${p.number}`;
-    ctx.strokeText(label, p.x, p.y - 46);
-    ctx.fillText(label, p.x, p.y - 46);
+    ctx.strokeText(label, g.x, g.y - 51 * s);
+    ctx.fillText(label, g.x, g.y - 51 * s);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(g.x, g.y - 61 * s);
+    ctx.lineTo(g.x - 5 * s, g.y - 69 * s);
+    ctx.lineTo(g.x + 5 * s, g.y - 69 * s);
+    ctx.closePath();
+    ctx.fill();
   }
-  void now;
 }
 
 function formatClock(seconds) {
@@ -332,9 +549,12 @@ function drawMatchScene(ctx, world, now, dt, replayFrame, hideTags) {
   const players = replayFrame ? replayFrame.players : world.players;
   const ball = replayFrame ? replayFrame.ball : world.ball;
   const score = replayFrame ? replayFrame.score : world.score;
-  drawCrowd(ctx, now, world.crowdExcite);
+  drawStands(ctx, now, world.crowdExcite);
   drawPitch(ctx);
-  for (let i = 0; i < players.length; i++) {
+  // Y-sort: players lower on the screen (nearer the camera) draw over
+  // players higher up, so bodies overlap like a broadcast frame.
+  const order = players.map((p, i) => i).sort((a, b) => players[a].y - players[b].y);
+  for (const i of order) {
     const p = players[i];
     const team = p.team === 'home' ? world.homeTeam : world.awayTeam;
     const isControlled = !hideTags && !replayFrame && i === world.controlledIndex;
@@ -353,7 +573,7 @@ function drawMatchScene(ctx, world, now, dt, replayFrame, hideTags) {
 }
 
 function drawTitle(ctx, world, now) {
-  drawCrowd(ctx, now, 0.25);
+  drawStands(ctx, now, 0.25);
   drawPitch(ctx);
   ctx.fillStyle = 'rgba(5,10,20,0.72)';
   ctx.fillRect(0, 0, VIEW.width, VIEW.height);
@@ -385,7 +605,7 @@ function drawTitle(ctx, world, now) {
 }
 
 function drawTeamSelect(ctx, view, now) {
-  drawCrowd(ctx, now, 0.15);
+  drawStands(ctx, now, 0.15);
   ctx.fillStyle = 'rgba(5,10,20,0.78)';
   ctx.fillRect(0, 0, VIEW.width, VIEW.height);
   ctx.textAlign = 'center';

@@ -4,7 +4,7 @@
 
 import { TEAMS, VIEW } from './config.js';
 import { createInput } from './input.js';
-import { drawWorld, spawnGoalConfetti } from './render.js';
+import { drawWorld, projectPoint, spawnGoalConfetti, unprojectPoint } from './render.js';
 import { playSound, setMuted, unlockSound } from './sound.js';
 import { autopilot, stageScene } from './shots.js';
 import { createWorld, resetKickoff, startMatch, startSecondHalf, updateWorld } from './world.js';
@@ -173,10 +173,21 @@ function update(dt) {
     return;
   }
   if (demoMode) autopilot(world, input, dt);
+  // The mouse aim is in screen pixels; the broadcast camera projects
+  // world ground to the screen, so convert the aim back to world
+  // coordinates before the world reads it, then restore it.
+  const aimSX = input.aimX;
+  const aimSY = input.aimY;
+  const aimW = unprojectPoint(aimSX, aimSY);
+  input.aimX = aimW.x;
+  input.aimY = aimW.y;
   updateWorld(world, input, dt);
+  input.aimX = aimSX;
+  input.aimY = aimSY;
   if (world.phase === 'goal' && prevPhase !== 'goal') {
     const goalX = world.lastScorer && world.lastScorer.team === 'home' ? 880 : 80;
-    spawnGoalConfetti(goalX, 300);
+    const goalScreen = projectPoint(goalX, 300);
+    spawnGoalConfetti(goalScreen.x, goalScreen.y);
     view.shake = 12;
   }
   if (world.phase === 'halftime' && prevPhase !== 'halftime') {

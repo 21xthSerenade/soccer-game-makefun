@@ -1,9 +1,11 @@
 # Garuda Soccer
 
-A 2D top-down football game for the make.fun best soccer game bounty,
+A 2D football game for the make.fun best soccer game bounty,
 built from scratch in one session. A console-style broadcast presentation
-on a classic top-down match: pick a team, play two 60-second halves at
-Stadion Nusantara, and win under the lights.
+on a Tele Broadcast camera angle: pick a team, play two 60-second halves
+at Stadion Nusantara, and win under the lights. The pitch fills the
+frame edge to edge, the players are small stylised people who run,
+and the goals stand out with white posts and net mesh.
 
 ## How to play
 
@@ -66,7 +68,7 @@ forward) with fictional names and shirt numbers shown on their kits.
 | `game/src/random.js` | Seeded RNG and small math helpers |
 | `game/src/input.js` | Keyboard and mouse input |
 | `game/src/world.js` | Match engine: physics, teams, AI, halves, replays |
-| `game/src/render.js` | Presentation: pitch, crowd, TV bug, ticker, screens |
+| `game/src/render.js` | Presentation: broadcast camera, full-bleed pitch, humanoid players, goals, crowd, TV bug, ticker, screens |
 | `game/src/main.js` | Game loop, screens and wiring |
 | `game/src/sound.js` | Tiny synthesized WebAudio effects |
 | `game/src/shots.js` | Screenshot staging and demo autopilot |
