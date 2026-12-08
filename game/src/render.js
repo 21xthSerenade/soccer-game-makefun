@@ -101,19 +101,22 @@ function seg(ctx, a, b) {
   ctx.stroke();
 }
 
-function polyline(ctx, points) {
-  ctx.beginPath();
-  ctx.moveTo(points[0].x, points[0].y);
-  for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
-}
+// The broadcast projection squashes world circles into tall ovals on
+// screen: the vertical world-to-screen scale is (nearY - farY) / pitch
+// height (~1.14) while the horizontal scale is only 0.80-0.96, so a
+// world-space circle reads about 30% taller than wide. A real field's
+// round markings must read as true circles, so they are drawn in screen
+// space at the projected centre, with a radius matched to the vertical
+// scale (their real proportion of the pitch height). This stays correct
+// under the camera's pan because the centre itself is still projected.
+const Y_SCALE = (CAM.nearY - CAM.farY) / (PITCH.bottom - PITCH.top);
 
-function circlePoints(cx, cy, r, steps) {
-  const pts = [];
-  for (let i = 0; i <= steps; i++) {
-    const a = (i / steps) * Math.PI * 2;
-    pts.push(projectPoint(cx + Math.cos(a) * r, cy + Math.sin(a) * r));
-  }
-  return pts;
+// Build a true on-screen circle path for a world-radius marking.
+// Does not stroke; the caller strokes it.
+function circlePath(ctx, cx, cy, worldR) {
+  const c = projectPoint(cx, cy);
+  ctx.beginPath();
+  ctx.arc(c.x, c.y, worldR * Y_SCALE, 0, Math.PI * 2);
 }
 
 function lerpPoint(a, b, f) {
@@ -305,57 +308,6 @@ function drawStands(ctx, t, excite, wave, flashes) {
   ctx.fillRect(farRight.x - 26, stripY, 26, 14);
 }
 
-function drawStar(ctx, x, y, r) {
-  ctx.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const a = -Math.PI / 2 + (i * Math.PI) / 5;
-    const rr = i % 2 === 0 ? r : r * 0.45;
-    const px = x + Math.cos(a) * rr;
-    const py = y + Math.sin(a) * rr;
-    if (i === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
-  }
-  ctx.closePath();
-}
-
-// Garuda emblem painted in the centre circle: a gold ring, a red
-// shield with a white star, and two wing arcs. Small, but it is the
-// one mark that says whose stadium this is.
-function drawGarudaEmblem(ctx, x, y, s) {
-  const k = 24 * s;
-  ctx.strokeStyle = 'rgba(255,210,62,0.85)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(x, y, k + 4, 0, Math.PI * 2);
-  ctx.stroke();
-  // Wings: two gold arcs sweeping out from the shield.
-  ctx.strokeStyle = 'rgba(255,210,62,0.9)';
-  ctx.lineWidth = 2.2;
-  ctx.beginPath();
-  ctx.moveTo(x - k * 0.55, y - k * 0.1);
-  ctx.quadraticCurveTo(x - k * 1.15, y - k * 0.55, x - k * 1.35, y - k * 0.95);
-  ctx.moveTo(x + k * 0.55, y - k * 0.1);
-  ctx.quadraticCurveTo(x + k * 1.15, y - k * 0.55, x + k * 1.35, y - k * 0.95);
-  ctx.stroke();
-  // Shield.
-  ctx.fillStyle = '#d7263d';
-  ctx.strokeStyle = '#ffd23e';
-  ctx.lineWidth = 1.6;
-  ctx.beginPath();
-  ctx.moveTo(x - k * 0.5, y - k * 0.55);
-  ctx.lineTo(x + k * 0.5, y - k * 0.55);
-  ctx.lineTo(x + k * 0.5, y + k * 0.1);
-  ctx.quadraticCurveTo(x + k * 0.5, y + k * 0.5, x, y + k * 0.68);
-  ctx.quadraticCurveTo(x - k * 0.5, y + k * 0.5, x - k * 0.5, y + k * 0.1);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  // Star on the shield.
-  ctx.fillStyle = '#ffffff';
-  drawStar(ctx, x, y - k * 0.02, k * 0.34);
-  ctx.fill();
-}
-
 function drawPitch(ctx, ripple) {
   const { left, top, right, bottom } = PITCH;
   const w = right - left;
@@ -399,7 +351,7 @@ function drawPitch(ctx, ripple) {
   );
   ctx.stroke();
   seg(ctx, projectPoint((left + right) / 2, top), projectPoint((left + right) / 2, bottom));
-  polyline(ctx, circlePoints((left + right) / 2, cy, circleR, 28));
+  circlePath(ctx, (left + right) / 2, cy, circleR);
   ctx.stroke();
   ctx.strokeStyle = 'rgba(255,255,255,0.92)';
   ctx.lineWidth = 2.5;
@@ -414,14 +366,13 @@ function drawPitch(ctx, ripple) {
   ctx.stroke();
   // Halfway line and centre circle.
   seg(ctx, projectPoint((left + right) / 2, top), projectPoint((left + right) / 2, bottom));
-  polyline(ctx, circlePoints((left + right) / 2, cy, circleR, 28));
+  circlePath(ctx, (left + right) / 2, cy, circleR);
   ctx.stroke();
   const spot = projectPoint((left + right) / 2, cy);
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
   ctx.arc(spot.x, spot.y, 3.5, 0, Math.PI * 2);
   ctx.fill();
-  drawGarudaEmblem(ctx, spot.x, spot.y, spot.s);
   // Penalty boxes and six-yard boxes, both ends. Sizes are fractions
   // of the pitch, so the markings stay in real football proportion
   // whatever the pitch size: box 16.5m deep and 40.3m wide, six-yard
@@ -461,16 +412,21 @@ function drawPitch(ctx, ripple) {
     ctx.beginPath();
     ctx.arc(ps.x, ps.y, 3.5, 0, Math.PI * 2);
     ctx.fill();
-    // Corner arcs.
+    // Corner arcs, drawn in screen space like the centre circle so
+    // they read as true quarter circles instead of ovals.
     for (const cornerY of [top, bottom]) {
-      const pts = [];
-      for (let i = 0; i <= 8; i++) {
-        const a = (i / 8) * (Math.PI / 2);
-        const px = x0 + dir * Math.cos(a) * cornerR;
-        const py = cornerY + (cornerY === top ? 1 : -1) * Math.sin(a) * cornerR;
-        pts.push(projectPoint(px, py));
-      }
-      polyline(ctx, pts);
+      const c = projectPoint(x0, cornerY);
+      const R = cornerR * Y_SCALE;
+      const isTop = cornerY === top;
+      let start;
+      let end;
+      let ccw;
+      if (dir === 1 && isTop) { start = 0; end = Math.PI / 2; ccw = false; }
+      else if (dir === -1 && isTop) { start = Math.PI; end = Math.PI / 2; ccw = true; }
+      else if (dir === 1) { start = 0; end = -Math.PI / 2; ccw = true; }
+      else { start = Math.PI; end = Math.PI * 1.5; ccw = false; }
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, R, start, end, ccw);
       ctx.stroke();
     }
   }
