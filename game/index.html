@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Garuda Soccer — Stadion Nusantara</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #0a1424;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: sans-serif;
+  }
+  #game {
+    width: min(96vw, 960px);
+    height: auto;
+    aspect-ratio: 960 / 600;
+    display: block;
+    background: #2f9e44;
+    box-shadow: 0 8px 40px rgba(0, 0, 0, 0.55);
+    cursor: crosshair;
+  }
+</style>
+</head>
+<body>
+<canvas id="game" width="960" height="600"></canvas>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
