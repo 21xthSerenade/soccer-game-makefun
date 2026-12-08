@@ -20,6 +20,7 @@ export function createInput(canvas) {
     mutePressed: false,
     mouseDown: false,
     hasMouse: false,
+    diffPressed: 0,
   };
 
   function keyIn(list) {
@@ -48,6 +49,9 @@ export function createInput(canvas) {
     if (KEYS.restart.includes(event.code)) input.restartPressed = true;
     if (KEYS.start.includes(event.code)) input.startPressed = true;
     if (KEYS.mute.includes(event.code)) input.mutePressed = true;
+    if (KEYS.diff1.includes(event.code)) input.diffPressed = 1;
+    if (KEYS.diff2.includes(event.code)) input.diffPressed = 2;
+    if (KEYS.diff3.includes(event.code)) input.diffPressed = 3;
     if (KEYS.up.includes(event.code) || KEYS.down.includes(event.code)) {
       event.preventDefault();
     }
@@ -115,6 +119,7 @@ export function createInput(canvas) {
     input.restartPressed = false;
     input.startPressed = false;
     input.mutePressed = false;
+    input.diffPressed = 0;
   };
 
   return input;

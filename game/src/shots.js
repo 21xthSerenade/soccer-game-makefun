@@ -36,6 +36,7 @@ export function stageScene(world, name) {
     world.phase = 'goal';
     world.phaseTimer = MATCH.goalCelebrationSeconds;
     world.crowdExcite = 1;
+    world.crowdWave = 1;
     world.goalFlash = 1;
     setPositions(world, [
       [0, 60, 300], [1, 900, 300], [2, 280, 150], [3, 760, 160], [4, 280, 300], [5, 760, 300],
@@ -63,6 +64,13 @@ export function stageScene(world, name) {
     world.stats.saves = { home: 3, away: 5 };
     world.stats.tackles = { home: 7, away: 8 };
     world.stats.possession = { home: 68, away: 52 };
+    // Give the players real numbers too, so the Man of the Match
+    // award has someone to honour: a hat-trick for the centre forward.
+    world.players[18].goals = 3;
+    world.players[0].saves = 3;
+    world.players[1].saves = 5;
+    world.players[8].tackles = 4;
+    world.players[9].tackles = 5;
     setPositions(world, [
       [0, 60, 300], [1, 900, 300], [2, 280, 150], [3, 760, 160], [4, 280, 300], [5, 760, 300],
       [6, 280, 450], [7, 760, 450], [8, 430, 220], [9, 640, 200], [10, 480, 380], [11, 560, 420],
@@ -73,26 +81,31 @@ export function stageScene(world, name) {
     world.ball.y = cy;
     return;
   }
-  // 'play': mid-match action, Garuda on the attack, ball travelling.
+  // 'play': mid-match action, Garuda on the attack. The centre forward
+  // has the ball in the box, charging a shot, so the power meter and
+  // aim line show in the action screenshot. The frame is frozen so the
+  // staged moment stays exactly as set.
   startMatch(world);
   world.score.home = 1;
   world.score.away = 0;
   world.clock = 72;
   world.half = 2;
   setPositions(world, [
-    [0, 60, 300], [1, 900, 300], [2, 280, 150], [3, 760, 160], [4, 280, 300], [5, 760, 300],
-    [6, 280, 450], [7, 760, 450], [8, 430, 220], [9, 640, 200], [10, 470, 400], [11, 560, 420],
-    [12, 520, 180], [13, 520, 240], [14, 600, 310], [15, 620, 360], [16, 700, 240], [17, 420, 260],
-    [18, 760, 330], [19, 360, 340], [20, 680, 420], [21, 440, 180],
+    [0, 60, 300], [1, 900, 300], [2, 280, 150], [3, 840, 140], [4, 280, 300], [5, 820, 420],
+    [6, 280, 450], [7, 760, 450], [8, 430, 220], [9, 600, 160], [10, 470, 400], [11, 560, 420],
+    [12, 520, 180], [13, 520, 240], [14, 600, 310], [15, 560, 420], [16, 700, 240], [17, 500, 200],
+    [18, 700, 280], [19, 360, 340], [20, 680, 420], [21, 440, 180],
   ]);
-  world.ball.owner = null;
-  world.ball.x = 580;
-  world.ball.y = 290;
-  world.ball.z = 0;
-  world.ball.vx = 300;
-  world.ball.vy = -40;
-  world.ball.trail = [{ x: 490, y: 300 }, { x: 520, y: 297 }, { x: 550, y: 293 }, { x: 580, y: 290 }];
-  world.controlledIndex = 6;
+  const striker = world.players[18];
+  world.ball.owner = striker;
+  striker.hasBall = true;
+  world.ball.x = striker.x + 16;
+  world.ball.y = striker.y + 8;
+  world.ball.trail = [{ x: 620, y: 300 }, { x: 650, y: 295 }, { x: 680, y: 288 }];
+  world.controlledIndex = 18;
+  world.stagedAim = { power: 0.72, aimX: PITCH.right, aimY: 300 };
+  world.crowdExcite = 0.5;
+  world.demoFreeze = true;
   world.phase = 'play';
 }
 

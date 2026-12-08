@@ -2,9 +2,9 @@
 // Screens: team select -> title -> match (play, goal, replay, half-time,
 // full-time) -> restart. The match itself lives in world.js.
 
-import { PITCH, TEAMS, VIEW } from './config.js';
+import { DIFFICULTY_ORDER, PITCH, TEAMS, VIEW } from './config.js';
 import { createInput } from './input.js';
-import { drawWorld, projectPoint, spawnGoalConfetti, unprojectPoint } from './render.js';
+import { difficultyButtonAt, drawWorld, projectPoint, spawnGoalConfetti, unprojectPoint } from './render.js';
 import { playSound, setMuted, unlockSound } from './sound.js';
 import { autopilot, stageScene } from './shots.js';
 import { createWorld, resetKickoff, startMatch, startSecondHalf, updateWorld } from './world.js';
@@ -26,10 +26,11 @@ const view = {
   selectedHome: 0,
   selectedAway: 1,
   selectRow: 0,
+  difficulty: 'pro',
   shake: 0,
 };
 
-let world = createWorld(seed, view.selectedHome, view.selectedAway);
+let world = createWorld(seed, view.selectedHome, view.selectedAway, view.difficulty);
 let prevPhase = world.phase;
 let now = 0;
 let lastTime = performance.now();
@@ -47,10 +48,10 @@ window.__garuda = {
 
 function teamCardAt(x, y) {
   const cardW = 196;
-  const cardH = 118;
+  const cardH = 140;
   const gap = 12;
   for (let row = 0; row < 2; row++) {
-    const top = row === 0 ? 168 : 330;
+    const top = row === 0 ? 150 : 306;
     if (y < top || y > top + cardH) continue;
     for (let i = 0; i < TEAMS.length; i++) {
       const left = 60 + i * (cardW + gap);
@@ -65,7 +66,7 @@ function kickOffButtonAt(x, y) {
 }
 
 function rebuildWorld() {
-  world = createWorld(seed, view.selectedHome, view.selectedAway);
+  world = createWorld(seed, view.selectedHome, view.selectedAway, view.difficulty);
   prevPhase = world.phase;
 }
 
@@ -78,10 +79,23 @@ function beginMatch() {
 }
 
 function handleSelectInput() {
+  if (input.diffPressed) {
+    view.difficulty = DIFFICULTY_ORDER[input.diffPressed - 1];
+    input.diffPressed = 0;
+    rebuildWorld();
+    playSound('click');
+  }
   if (input.consumePress('shootPressed')) {
     if (kickOffButtonAt(input.aimX, input.aimY)) {
       playSound('click');
       beginMatch();
+      return;
+    }
+    const diffHit = difficultyButtonAt(input.aimX, input.aimY);
+    if (diffHit >= 0) {
+      view.difficulty = DIFFICULTY_ORDER[diffHit];
+      rebuildWorld();
+      playSound('click');
       return;
     }
     const hit = teamCardAt(input.aimX, input.aimY);
@@ -196,11 +210,18 @@ function update(dt) {
   }
   if (world.phase === 'fulltime' && prevPhase !== 'fulltime') {
     view.screen = 'fulltime';
+    // A win rains confetti over the full-time ceremony.
+    if (world.score.home !== world.score.away) {
+      for (const fx of [240, 480, 720]) spawnGoalConfetti(fx, 80);
+    }
   }
   prevPhase = world.phase;
   view.shake = Math.max(0, view.shake - dt * 22);
   while (world.soundEvents.length > 0) {
-    playSound(world.soundEvents.shift());
+    const name = world.soundEvents.shift();
+    playSound(name);
+    // A big save shakes the frame, like a goal does.
+    if (name === 'save') view.shake = Math.max(view.shake, 5);
   }
 }
 

@@ -87,6 +87,10 @@ export function playSound(name) {
       noiseBurst(0.12, 0.16, 700);
       tone(220, 0.12, 'sine', 0.14, 110);
       break;
+    case 'cheer':
+      // Crowd swell on a shot: a short roar that lifts the moment.
+      noiseBurst(0.5, 0.09, 2000);
+      break;
     case 'post':
       tone(1180, 0.16, 'square', 0.06, 900);
       break;
