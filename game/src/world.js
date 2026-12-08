@@ -3,7 +3,7 @@
 // commentary events, match stats and a replay buffer for goal replays.
 // Pure logic: no DOM, no canvas, so the logic tests can import it in Node.
 
-import { BALL, BENCH_NAMES, BENCH_NUMBERS, DIFFICULTY, FORMATION, MATCH, PITCH, PLAYER, SQUAD_NAMES, SQUAD_NUMBERS, TEAMS, COMMENTARY_LINES } from './config.js';
+import { BALL, BENCH_NUMBERS, DIFFICULTY, FORMATION, MATCH, PITCH, PLAYER, SQUAD_NUMBERS, TEAMS, TEAM_BENCH, TEAM_SQUADS, COMMENTARY_LINES } from './config.js';
 import { clamp, distance, makeRandom } from './random.js';
 
 const POST_RADIUS = 4;
@@ -115,11 +115,11 @@ export function createWorld(seed, homeIndex, awayIndex, difficultyKey) {
   };
   for (let slot = 0; slot < MATCH.playersPerTeam; slot++) {
     const homeSpot = formationSpot(homeTeam, slot, 1);
-    const homePlayer = makePlayer(homeTeam, 'home', slot, homeSpot, SQUAD_NAMES);
+    const homePlayer = makePlayer(homeTeam, 'home', slot, homeSpot, TEAM_SQUADS[homeTeam.id]);
     homePlayer.teamIndex = 0;
     world.players.push(homePlayer);
     const awaySpot = formationSpot(awayTeam, slot, 1);
-    const awayPlayer = makePlayer(awayTeam, 'away', slot, awaySpot, SQUAD_NAMES);
+    const awayPlayer = makePlayer(awayTeam, 'away', slot, awaySpot, TEAM_SQUADS[awayTeam.id]);
     awayPlayer.teamIndex = 1;
     world.players.push(awayPlayer);
   }
@@ -280,7 +280,8 @@ export function applySubstitutions(world) {
       .slice(0, 2);
     tired.forEach((p, i) => {
       const benchIndex = i;
-      const [first, last] = BENCH_NAMES[benchIndex];
+      const bench = TEAM_BENCH[side === 'home' ? world.homeTeam.id : world.awayTeam.id];
+      const [first, last] = bench[benchIndex];
       world.subs.push({
         team: side,
         out: p.name,

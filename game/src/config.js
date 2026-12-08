@@ -147,29 +147,95 @@ export const TEAMS = [
 // Order matches FORMATION: goalkeeper, four defenders, three midfielders,
 // three forwards. Numbers follow the classic 1-11: keeper 1, backs 2-5,
 // midfield 6, 8, 10, forwards 7, 9, 11.
-export const SQUAD_NAMES = [
-  ['Raka', 'Pratama'],
-  ['Andi', 'Kusuma'],
-  ['Yoga', 'Santoso'],
-  ['Dimas', 'Saputra'],
-  ['Budi', 'Wijaya'],
-  ['Eko', 'Wibowo'],
-  ['Fajar', 'Nugraha'],
-  ['Ahmad', 'Fauzi'],
-  ['Putra', 'Hidayat'],
-  ['Dewa', 'Mahendra'],
-  ['Rizky', 'Ramadhan'],
-];
+// Every club has its own squad: two clubs must never field the same
+// players, or the lineups read as a copy-paste on the title screen.
+export const TEAM_SQUADS = {
+  garuda: [
+    ['Raka', 'Pratama'],
+    ['Andi', 'Kusuma'],
+    ['Yoga', 'Santoso'],
+    ['Dimas', 'Saputra'],
+    ['Budi', 'Wijaya'],
+    ['Eko', 'Wibowo'],
+    ['Fajar', 'Nugraha'],
+    ['Ahmad', 'Fauzi'],
+    ['Putra', 'Hidayat'],
+    ['Dewa', 'Mahendra'],
+    ['Rizky', 'Ramadhan'],
+  ],
+  komodo: [
+    ['Agus', 'Firmansyah'],
+    ['Bambang', 'Riyanto'],
+    ['Chandra', 'Kirana'],
+    ['Dedi', 'Supriadi'],
+    ['Fajar', 'Prasetyo'],
+    ['Hendra', 'Gunawan'],
+    ['Irfan', 'Hakim'],
+    ['Joko', 'Susilo'],
+    ['Komang', 'Wirawan'],
+    ['Made', 'Suardana'],
+    ['Nugroho', 'Saputro'],
+  ],
+  merapi: [
+    ['Bagas', 'Prakoso'],
+    ['Candra', 'Wijaya'],
+    ['Denny', 'Lesmana'],
+    ['Faisal', 'Rahman'],
+    ['Galih', 'Permana'],
+    ['Hadi', 'Santoso'],
+    ['Ilham', 'Fauzan'],
+    ['Johan', 'Setiawan'],
+    ['Kurniawan', 'Adi'],
+    ['Lukman', 'Nulhakim'],
+    ['Mahesa', 'Putra'],
+  ],
+  cendrawasih: [
+    ['Abel', 'Wenda'],
+    ['Benyamin', 'Kogoya'],
+    ['Daud', 'Tabuni'],
+    ['Elia', 'Yoman'],
+    ['Frans', 'Wanimbo'],
+    ['Gabriel', 'Suebu'],
+    ['Hengky', 'Mandowen'],
+    ['Imanuel', 'Rumbrar'],
+    ['Karel', 'Wanggai'],
+    ['Marthen', 'Rumbewas'],
+    ['Yulianus', 'Pahabol'],
+  ],
+};
+
+// The Garuda list keeps its old name so older imports still work.
+export const SQUAD_NAMES = TEAM_SQUADS.garuda;
 
 export const SQUAD_NUMBERS = [1, 2, 3, 4, 5, 6, 8, 10, 7, 9, 11];
 
 // Bench players who come on at half-time for the two most tired
 // outfield players on each side. Fresh legs, fresh names, fresh stamina.
-export const BENCH_NAMES = [
-  ['Bima', 'Aditya'],
-  ['Gilang', 'Prasetyo'],
-  ['Arif', 'Setiawan'],
-];
+// Each club has its own bench, for the same reason as the squads.
+export const TEAM_BENCH = {
+  garuda: [
+    ['Bima', 'Aditya'],
+    ['Gilang', 'Prasetyo'],
+    ['Arif', 'Setiawan'],
+  ],
+  komodo: [
+    ['Dedi', 'Kurniawan'],
+    ['Fajar', 'Nugroho'],
+    ['Hendra', 'Saputra'],
+  ],
+  merapi: [
+    ['Galih', 'Ramadhan'],
+    ['Ilham', 'Saputra'],
+    ['Johan', 'Prasetyo'],
+  ],
+  cendrawasih: [
+    ['Daud', 'Mandowen'],
+    ['Elia', 'Wanggai'],
+    ['Frans', 'Rumbrar'],
+  ],
+};
+
+export const BENCH_NAMES = TEAM_BENCH.garuda;
 
 export const BENCH_NUMBERS = [12, 13, 14];
 
