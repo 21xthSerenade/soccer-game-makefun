@@ -38,8 +38,8 @@ player or commercial-game name, logo or asset appears anywhere.
 | Merapi FC | MRP | Orange / black |
 | Cendrawasih FC | CEN | Green / white |
 
-Each squad has five players (goalkeeper, two defenders, midfielder,
-forward) with fictional names and shirt numbers shown on their kits.
+Each squad has seven players (goalkeeper, two defenders, two midfielders,
+two forwards) with fictional names and shirt numbers shown on their kits.
 
 ## Presentation
 

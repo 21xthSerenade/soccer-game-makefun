@@ -26,7 +26,7 @@ export const MATCH = {
   halves: 2,
   goalCelebrationSeconds: 2.6,
   replaySeconds: 3.0,
-  playersPerTeam: 5,
+  playersPerTeam: 7,
 };
 
 export const BALL = {
@@ -58,10 +58,12 @@ export const PLAYER = {
 // attacking right. Away spots are mirrored by the world code.
 export const FORMATION = [
   { role: 'goalkeeper', x: 0.05, y: 0.5 },
-  { role: 'defender', x: 0.24, y: 0.28 },
-  { role: 'defender', x: 0.24, y: 0.72 },
-  { role: 'midfielder', x: 0.48, y: 0.38 },
-  { role: 'forward', x: 0.66, y: 0.58 },
+  { role: 'defender', x: 0.22, y: 0.22 },
+  { role: 'defender', x: 0.22, y: 0.78 },
+  { role: 'midfielder', x: 0.45, y: 0.32 },
+  { role: 'midfielder', x: 0.45, y: 0.68 },
+  { role: 'forward', x: 0.68, y: 0.35 },
+  { role: 'forward', x: 0.68, y: 0.65 },
 ];
 
 // Four original fictional clubs. No real club, player or commercial-game
@@ -110,16 +112,19 @@ export const TEAMS = [
 ];
 
 // Fictional player names (first + last) and shirt numbers, one per squad slot.
-// Order matches FORMATION: goalkeeper, defender, defender, midfielder, forward.
+// Order matches FORMATION: goalkeeper, defender, defender, midfielder,
+// midfielder, forward, forward.
 export const SQUAD_NAMES = [
   ['Raka', 'Pratama'],
   ['Dimas', 'Saputra'],
   ['Budi', 'Wijaya'],
   ['Fajar', 'Nugraha'],
+  ['Ahmad', 'Fauzi'],
   ['Dewa', 'Mahendra'],
+  ['Rizky', 'Ramadhan'],
 ];
 
-export const SQUAD_NUMBERS = [1, 4, 5, 8, 9];
+export const SQUAD_NUMBERS = [1, 4, 5, 8, 10, 9, 11];
 
 export const COMMENTARY_LINES = {
   kickoff: ['We are underway at Stadion Nusantara!', 'The referee blows the whistle, and we are off!'],
